@@ -8,33 +8,34 @@ measurement, direct and indirect light, as a real sensor sees it, and compare na
 They use two Cornell-box scenes with objects from the Stanford 3D Scanning Repository. Download and unzip them next
 to the scripts:
 
-- {download}`cornell-box-bunny-diffuse.zip <scenes/cornell-box-bunny-diffuse.zip>`: a diffuse bunny, for depth.
+- {download}`cornell-box-bunny-diffuse.zip <scenes/cornell-box-bunny-diffuse.zip>`: a diffuse bunny, for the 3D
+  reconstructions.
 - {download}`cornell-box-separation.zip <scenes/cornell-box-separation.zip>` (3.6 MB): a glass dragon, a white
   armadillo and a rough gold bunny, for the separation.
 
 [Depth without multipath](cwtof_probing.md) builds its own scene. The light sources are lights of the render passes,
-so the scenes have none. The scripts need matplotlib. The numbers
-were measured on an NVIDIA GeForce RTX 3090 with Vulkan.
+so the scenes have none. The scripts need matplotlib, and the two 3D reconstructions `ffmpeg` for their videos. The
+numbers were measured on an NVIDIA GeForce RTX 3090 with Vulkan.
 
 ````{grid} 1 2 2 3
 :gutter: 3
 
-```{grid-item-card} Depth from CW-ToF
-:img-top: images/thumbnails/cwtof_depth_thumb.jpg
-:img-alt: Depth of the bunny scene reconstructed from CW-ToF
+```{grid-item-card} 3D reconstruction from CW-ToF
+:img-top: images/thumbnails/cwtof_depth_3d_thumb.jpg
+:img-alt: The bunny scene reconstructed from CW-ToF
 :link: cwtof_depth
 :link-type: doc
 
-Four phase-shifted measurements, phase to depth, and `np.unwrap`.
+Four high modulation frequencies, unwrapped to depth and turned into points.
 ```
 
 ```{grid-item-card} 3D reconstruction from structured light
-:img-top: images/thumbnails/structured_light_depth_thumb.jpg
+:img-top: images/thumbnails/structured_light_depth_3d_thumb.jpg
 :img-alt: The bunny scene reconstructed from structured light
 :link: structured_light_depth
 :link-type: doc
 
-XOR codes along both projector axes, decoded and triangulated.
+XOR codes along both projector axes, decoded and triangulated into points.
 ```
 
 ```{grid-item-card} Direct and global separation
