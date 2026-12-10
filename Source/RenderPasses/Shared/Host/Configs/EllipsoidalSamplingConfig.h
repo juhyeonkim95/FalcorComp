@@ -36,8 +36,8 @@ struct EllipsoidalSamplingConfig
     float maxTriangleArea = 10000.f;
     /// The BVH walk that picks the triangle also skips boxes entirely outside the ellipsoid and boxes lying in the plane
     /// through a focus (Ellipsoid.slang, ELLIPSOID_BVH_PRUNING). Off restores the earlier walk test (bounding-box
-    /// overlap, open half-spaces), e.g. to compare with results rendered before 2026-10-06. Research toggle: not in
-    /// the docs or the UI.
+    /// overlap, open half-spaces), as in results rendered before 2026-10-06 (the ToF ReSTIR paper; the docs' NLOS
+    /// reconstruction application turns it off).
     bool bvhPruning = true;
 
     bool usesEllipsoid() const { return samplingMethod != EllipsoidalSamplingMethod::Direct; }

@@ -66,7 +66,7 @@ struct ShiftMappingConfig
     /// target's y and start the solve at the source vertex, as before 720e7e54. The start is then always a valid point,
     /// where the default (the source's direction traced from the target's y) misses small objects when y moves far
     /// (SNLOS laser scans), but the reverse shift uses the other y's chart, so the pair is not exactly inverse
-    /// (biased). Research option (exp129), off by default.
+    /// (biased). Off by default; the docs' NLOS reconstruction application turns it on.
     bool rayChartSingleChart = false;
 
     void validate() const

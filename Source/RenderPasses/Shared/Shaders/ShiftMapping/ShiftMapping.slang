@@ -50,7 +50,7 @@ static const float kShiftLengthEpsilon = 1e-6f;
 #define SHIFT_MAPPING_GAUGE_MODE 0
 #endif
 
-// Research option (rayChartSingleChart): one chart, the target's, for a moved y; see shiftRayTrace.
+// rayChartSingleChart (off by default): one chart, the target's, for a moved y; see shiftRayTrace.
 #ifndef SHIFT_RAY_CHART_SINGLE
 #define SHIFT_RAY_CHART_SINGLE 0
 #endif

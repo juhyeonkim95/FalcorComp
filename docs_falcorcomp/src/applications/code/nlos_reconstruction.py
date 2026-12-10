@@ -1,4 +1,4 @@
-"""Hidden-object reconstruction from time-gated images (scanning NLOS): a dragon out of the camera's view, scanned
+"""Hidden-object reconstruction from time-gated images (scanning NLOS): a teapot out of the camera's view, scanned
 voxel by voxel through a relay wall, with four time-gated renderers at equal frame time."""
 # 1. Load the scene
 import time
@@ -12,7 +12,7 @@ import falcorcomp as falcor
 
 SIZE = 256
 testbed = falcor.Testbed(create_window=False)
-testbed.load_scene("nlos-dragon/scene.pyscene")
+testbed.load_scene("nlos-teapot/scene.pyscene")
 testbed.resize_frame_buffer(SIZE, SIZE)
 testbed.scene.camera.aspectRatio = 1.0
 testbed.clock.pause()
@@ -91,14 +91,15 @@ REUSE = {"spatialReuseIteration": 1, "spatialReuseNeighborCount": 3, "spatialReu
          "useTemporalReuse": True, "temporalHistoryLength": 5.0,
          "isSceneDynamic": True,  # keep the history when the laser moves, re-evaluating its light
          "gaugeMode": "avg_grad", "reconnectionRoughnessThreshold": 0.05}
+ELLIPSOIDAL = {"samplingMethod": "ellipsoidal",
+               "ellipsoidBVHPruning": False}  # the walk that picks the hidden triangle, as in the paper's renderings
 METHODS = {
     "Path tracing": ("TimeGatedPathTracerInline", {"samplingMethod": "direct"}),
-    "Ellipsoidal path tracing": ("TimeGatedPathTracerInline", {"samplingMethod": "ellipsoidal"}),
-    "Ellipsoidal + naive reuse": ("TimeGatedReSTIRInline",
-                                  {"samplingMethod": "ellipsoidal", **REUSE, "shiftMappingMethod": "no"}),
+    "Ellipsoidal path tracing": ("TimeGatedPathTracerInline", ELLIPSOIDAL),
+    "Ellipsoidal + naive reuse": ("TimeGatedReSTIRInline", {**ELLIPSOIDAL, **REUSE, "shiftMappingMethod": "no"}),
     "Ellipsoidal + ToF ReSTIR": ("TimeGatedReSTIRInline",
-                                 {"samplingMethod": "ellipsoidal", **REUSE, "shiftMappingMethod": "ray_trace",
-                                  "NewtonMaxIteration": 5}),
+                                 {**ELLIPSOIDAL, **REUSE, "shiftMappingMethod": "ray_trace", "NewtonMaxIteration": 5,
+                                  "rayChartSingleChart": True}),  # a moved laser: start the solve at the reused vertex
 }
 
 
@@ -118,7 +119,7 @@ def create_graph(method, spp):
 
 
 # 4. Render the scan
-SHOWN_VOXEL = 12 * GRID + 11  # a voxel on the dragon, whose first frame the figure shows
+SHOWN_VOXEL = 12 * GRID + 12  # the center voxel, on the teapot, whose first frame the figure shows
 
 
 def scan(method, spp, voxels=ORDER, record=True):
@@ -179,10 +180,12 @@ scores = {method: np.array([score(samples[voxel]) for voxel in range(GRID * GRID
           for method, (_, samples, _) in results.items()}
 normalized = {method: values / values.sum() for method, values in scores.items()}  # each sums to 1
 for method in METHODS:
-    print(f"{method}: score median {np.median(scores[method]):.4f}, max {scores[method].max():.4f}")
+    light = np.mean([samples.mean() for samples in results[method][1].values()])  # mean light along the ellipses
+    print(f"{method}: score median {np.median(scores[method]):.4f}, max {scores[method].max():.4f}, "
+          f"mean light along the ellipses {light:.3e}")
 
 
-# 7. Show a frame and the reconstructions, next to the dragon's outline
+# 7. Show a frame and the reconstructions, next to the teapot's outline
 def read_vertices(path):
     """Vertex positions of a binary little-endian PLY whose vertex properties are floats."""
     data = Path(path).read_bytes()
@@ -195,34 +198,43 @@ def read_vertices(path):
     return np.frombuffer(body, "<f4", count * fields).reshape(count, fields)[:, :3]
 
 
-# The dragon's transform in the scene: scaled by 0.1 in z, centered at (2, 0, 4). Its outline on a grid 4 times finer
+# The teapot's transform in the scene: scaled by 0.1 in z, centered at (2, 0, 4). Its outline on a grid 4 times finer
 # than the voxels: the cells that hold a vertex.
-vertices = read_vertices("nlos-dragon/meshes/dragon.ply")
+vertices = read_vertices("nlos-teapot/meshes/teapot.ply")
 FINE = 4
 edges = np.linspace(-0.5, 0.5, FINE * GRID + 1)
 outline = np.histogram2d(vertices[:, 1], vertices[:, 0], bins=[edges, edges])[0] > 0  # [row (y), column (x)]
+# Fill pinholes, where the mesh's vertices are sparse: empty cells with at least 3 of their 4 neighbors filled.
+padded = np.pad(outline, 1)
+outline |= (padded[:-2, 1:-1].astype(int) + padded[2:, 1:-1] + padded[1:-1, :-2] + padded[1:-1, 2:]) >= 3
 
 fig, axes = plt.subplots(3, len(METHODS) + 1, figsize=(3.2 * (len(METHODS) + 1), 9.9), layout="constrained")
 ellipse = to_pixels(ellipse_on_wall(VOXELS[SHOWN_VOXEL], path_length(VOXELS[SHOWN_VOXEL]), 256))
 top = np.percentile(results["Ellipsoidal + ToF ReSTIR"][2], 99.5)  # display scale of the frames
-raw_top = max(values.max() for values in scores.values())
-normalized_top = max(values.max() for values in normalized.values())
+# One color range for all the renderers, from the level of the empty background (the 10th percentile of the
+# ellipsoidal renderers' values), shown dark, to the largest value.
+ellipsoidal = [method for method in METHODS if method != "Path tracing"]
+raw_range = (np.percentile([scores[method] for method in ellipsoidal], 10),
+             max(values.max() for values in scores.values()))
+normalized_range = (np.percentile([normalized[method] for method in ellipsoidal], 10),
+                    max(values.max() for values in normalized.values()))
 for column, (method, (_, _, shown)) in enumerate(results.items()):
     axes[0, column].imshow(np.clip(shown / top, 0, 1) ** (1 / 2.2), cmap="gray")
     axes[0, column].plot(ellipse[:, 1], ellipse[:, 0], "r-", linewidth=0.6)
     axes[0, column].set_title(f"{method}\n{SPP[method]} spp, {FRAME_MS[method]:.1f} ms per frame", fontsize=10)
-    axes[1, column].imshow(np.flipud(scores[method]), vmin=0.0, vmax=raw_top, interpolation="nearest")
+    axes[1, column].imshow(np.flipud(scores[method]), vmin=raw_range[0], vmax=raw_range[1], interpolation="nearest")
     axes[1, column].set_title("score", fontsize=10)
-    axes[2, column].imshow(np.flipud(normalized[method]), vmin=0.0, vmax=normalized_top, interpolation="nearest")
+    axes[2, column].imshow(np.flipud(normalized[method]), vmin=normalized_range[0], vmax=normalized_range[1],
+                           interpolation="nearest")
     axes[2, column].set_title("score / its sum", fontsize=10)
 row, column = divmod(SHOWN_VOXEL, GRID)
 axes[0, -1].imshow(np.flipud(outline), cmap="gray", interpolation="nearest")
 axes[0, -1].add_patch(plt.Rectangle((FINE * column - 0.5, FINE * (GRID - 1 - row) - 0.5), FINE, FINE, fill=False,
                                     edgecolor="red"))
-axes[0, -1].set_title("the hidden dragon\n(red: the frames' voxel)", fontsize=10)
+axes[0, -1].set_title("the hidden teapot\n(red: the frames' voxel)", fontsize=10)
 for row_index in (1, 2):
     axes[row_index, -1].imshow(np.flipud(outline), cmap="gray", interpolation="nearest")
-    axes[row_index, -1].set_title("the hidden dragon", fontsize=10)
+    axes[row_index, -1].set_title("the hidden teapot", fontsize=10)
 for axis in axes.ravel():
     axis.set_xticks([])
     axis.set_yticks([])

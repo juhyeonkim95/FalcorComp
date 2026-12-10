@@ -164,6 +164,15 @@ Shift mapping, as for [time-gated ReSTIR](#restir-shift-mapping):
     minimum, `avg_grad` shifts are otherwise not always one-to-one (the Cornell box with temporal
     reuse: -0.5 % without the check, -0.08 % with it). No extra cost, but it also rejects valid
     shifts, which raises the variance. (Default: `false`)
+* - `rayChartSingleChart`
+  - boolean
+  - `ray_trace` and `ray_trace_chart` (and `area_adaptive` on faces it shifts with the ray chart)
+    only, when the vertex after the shifted one has moved, as a scanning laser's spot does between
+    frames: start the solve at the reused vertex itself, in one chart built from the new position.
+    By default the solve starts where the reused path's direction, sent from the new position, hits
+    the scene, which misses small objects when the spot moves far. The reverse shift then builds its
+    chart from the other position, so the pair is not exactly inverse, which biases reuse.
+    (Default: `false`)
 ```
 
 Performance. These options change how the work is split on the GPU, not the result:

@@ -195,8 +195,8 @@ bool isAABBCuttingEllipsoid(Ellipsoid E, float3 origin, float3 extent)
 }
 
 // ELLIPSOID_BVH_PRUNING (default 1): the walk below also rejects boxes entirely outside the ellipsoid and boxes lying in
-// the plane through a focus. 0 restores the earlier node test (bounding-box overlap, open half-spaces); research toggle,
-// property ellipsoidBVHPruning of the TimeGated passes (Shared/Host/Configs/EllipsoidalSamplingConfig.h).
+// the plane through a focus. 0 restores the earlier node test (bounding-box overlap, open half-spaces): property
+// ellipsoidBVHPruning of the TimeGated passes (Shared/Host/Configs/EllipsoidalSamplingConfig.h).
 #ifndef ELLIPSOID_BVH_PRUNING
 #define ELLIPSOID_BVH_PRUNING 1
 #endif

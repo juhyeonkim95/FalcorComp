@@ -79,6 +79,13 @@ Initial sampling, the candidate paths each pixel starts from in every frame:
   - Triangles larger than this (world-space area) never hold an ellipsoidal vertex, e.g. an NLOS
     relay wall that would take most samples; paths through them come from BSDF sampling. Unused with
     `direct`. (Default: `10000`)
+* - `ellipsoidBVHPruning`
+  - boolean
+  - The walk down the BVH that picks the triangle skips boxes that miss the ellipsoid. `false`
+    restores the earlier walk, as in the renderings of the ToF ReSTIR paper: it also enters boxes
+    that only overlap the ellipsoid's bounding box or lie in the plane through a focus, and a
+    triangle it picks there is rejected, so the sample has no ellipsoidal vertex. Unbiased either
+    way; the default wastes fewer samples. Unused with `direct`. (Default: `true`)
 * - `useImportanceSampling`
   - boolean
   - Importance-sample the BSDF when extending a candidate path. (Default: `true`)
@@ -198,6 +205,15 @@ Shift mapping:
     other end, so that the reverse solve comes back. It costs no extra evaluation and removes most of the bias of
     shifts near the path length's minimum, but also rejects valid shifts, which raises the variance. See
     [Shift mapping](#restir-shift-mapping). (Default: `false`)
+* - `rayChartSingleChart`
+  - boolean
+  - `ray_trace` and `ray_trace_chart` (and `area_adaptive` on faces it shifts with the ray chart) only, when the
+    vertex after the shifted one has moved, as a scanning laser's spot does between frames: start the solve at the
+    reused vertex itself, in one chart built from the new position. By default the solve starts where the reused
+    path's direction, sent from the new position, hits the scene, which misses small objects when the spot moves far
+    (see [Hidden objects from time-gated images](../../applications/nlos_reconstruction.md)). The reverse shift then
+    builds its chart from the other position, so the pair is not exactly inverse, which biases reuse.
+    (Default: `false`)
 ```
 
 Other:

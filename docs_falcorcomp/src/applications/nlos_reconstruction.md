@@ -3,20 +3,20 @@
 Non-line-of-sight (NLOS) imaging recovers objects that the camera cannot see, from light that reaches them by way of
 a visible wall, the *relay wall*, and comes back the same way. In scanning NLOS (Pediredla et al. 2019), a laser lights
 one point of the wall at a time and a time-gated camera keeps only the light whose path has a chosen length, so that
-the light focuses, in time, on one point of the hidden scene. This page scans a dragon out of the camera's view, voxel
-by voxel, renders the scan with four time-gated renderers at about equal frame time, and reconstructs the dragon from
+the light focuses, in time, on one point of the hidden scene. This page scans a teapot out of the camera's view, voxel
+by voxel, renders the scan with four time-gated renderers at about equal frame time, and reconstructs the teapot from
 each.
 
 ```{image} images/nlos_reconstruction.jpg
-:alt: A frame of each renderer, and the dragon reconstructed from each renderer's scan
+:alt: A frame of each renderer, and the teapot reconstructed from each renderer's scan
 :align: center
 ```
 
 ## The scan
 
-The camera and the laser sit at $O = (-1, 0, 4)$ and look at the relay wall, the plane $z = 0$. The dragon, pressed
-flat, stands on the plane $z = 4$ around $(2, 0, 4)$, out of the camera's view. A square of side 1 around it is
-divided into $25 \times 25$ voxels.
+The camera and the laser sit at $O = (-1, 0, 4)$ and look at the relay wall, the plane $z = 0$. The Utah teapot,
+pressed flat, lies on the plane $z = 4$ around $(2, 0, 4)$, out of the camera's view, parallel to the wall. A square of
+side 1 around it is divided into $25 \times 25$ voxels.
 
 For a voxel $V$, the scan sets a path length
 
@@ -27,25 +27,37 @@ $$
 with $C$ the camera's target on the wall, gates the camera at the total path length $2\tau$ (a box of width 0.01), and
 aims the laser at 16 points $W$ of the *illumination ellipse* $\{W : |O - W| + |W - V| = \tau\}$ on the wall, one frame
 each. Light that goes from such a $W$ to $V$ and back to a point $W'$ of the wall reaches the camera within the gate
-when $|V - W'| + |W' - O| = \tau$: the *detection ellipse*, the same curve. So if $V$ is on the dragon, every frame of
-its scan lights the whole detection ellipse; if $V$ is empty, only the parts of it that other points of the dragon
-happen to reach with the same path length.
+when $|V - W'| + |W' - O| = \tau$: the *detection ellipse*, the same curve. So if $V$ is on the teapot, every frame of
+its scan lights the whole detection ellipse; if $V$ is empty, only the parts of it that other points of the teapot
+happen to reach with the same path length. From one frame to the next, the laser spot moves about 0.6 along the
+illumination ellipse.
 
 ## The renderers
 
 - **Path tracing** (`samplingMethod` `direct`) connects every path vertex to the laser spot; a path counts only if its
   length falls into the gate by chance.
-- **Ellipsoidal path tracing** (`ellipsoidal`) inserts a vertex on the dragon whose position makes the path's length
-  fit the gate (see [Ellipsoidal sampling](../tutorials/ellipsoidal_index.md)).
-- **Ellipsoidal + naive reuse**: `TimeGatedReSTIRInline` with ellipsoidal candidates, temporal reuse along the scan
+- **Ellipsoidal path tracing** (`ellipsoidal`) inserts a vertex on the teapot whose position makes the path's length
+  fit the gate (see [Ellipsoidal sampling](../tutorials/ellipsoidal_index.md)). It picks the teapot's triangle with a
+  walk down the scene's BVH; the scan uses the walk of the ToF ReSTIR paper's renderings (`ellipsoidBVHPruning`
+  `false`), which can also end on a triangle that the ellipsoid misses, and then wastes the sample.
+- **Ellipsoidal + naive reuse**: `TimeGatedReSTIRInline` with the same candidates, temporal reuse along the scan
   (with `isSceneDynamic`, since the laser moves every frame) and spatial reuse, with the shift `no`: a reused path keeps
   its vertices, so its length changes and it often no longer fits the gate.
 - **Ellipsoidal + ToF ReSTIR**: the same, with the shift `ray_trace`, which moves the reused path's vertex on the
-  dragon so that the path keeps a length in the gate (see [ToF rendering with ReSTIR](../tutorials/restir_index.md)).
+  teapot so that the path keeps a length in the gate (see [ToF rendering with ReSTIR](../tutorials/restir_index.md)).
+  When the laser spot has moved, the shift starts its solve at the reused vertex itself (`rayChartSingleChart`). By
+  default it starts where the reused path's direction, sent from the new laser spot, hits the scene: with the wall
+  and the teapot parallel, that point lies a laser step (about 0.6) away from the vertex, mostly off the teapot, and
+  the temporal shift fails.
 
 The renderers take 500, 52, 38 and 32 samples per pixel per frame, in this order, for about the same time per frame,
 which the script measures on the first 50 voxels of the scan. ToF ReSTIR stops its Newton solves after 5 iterations
 (`NewtonMaxIteration`).
+
+```{note}
+`ellipsoidBVHPruning` and `rayChartSingleChart` are newer than FalcorComp 1.0.0, which ignores them with a warning and
+renders with its defaults (see [Limitations](#nlos-limitations)).
+```
 
 ## The score
 
@@ -59,7 +71,8 @@ $$
 A geometric mean is high only if all its values are: the score is high when the ellipse is lit all along, in every
 frame, and a sample without light counts as $10^{-6}$. The figure shows the scores, on one color range for all the
 renderers, and each renderer's scores divided by their sum over the voxels, which compares the shapes regardless of the
-overall level.
+overall level. Each color range starts at the level of the empty background, the 10th percentile of the three
+ellipsoidal renderers' values, so that the background is dark, and ends at the largest value.
 
 ## 1. Load the scene
 
@@ -116,7 +129,7 @@ keep ReSTIR's history, so temporal reuse runs along the whole scan.
 
 ## 7. Show a frame and the reconstructions
 
-The dragon's outline comes from its mesh: the cells of a grid 4 times finer than the voxels that hold a vertex.
+The teapot's outline comes from its mesh: the cells of a grid 4 times finer than the voxels that hold a vertex.
 
 ```{literalinclude} code/nlos_reconstruction.py
 :language: python
@@ -133,37 +146,46 @@ The dragon's outline comes from its mesh: the cells of a grid 4 times finer than
   - Median score
 * - Path tracing
   - 500
-  - 5.3
-  - 0.0019
+  - 5.0
+  - 0.0016
 * - Ellipsoidal path tracing
   - 52
-  - 5.3
-  - 0.0174
+  - 5.7
+  - 0.0047
 * - Ellipsoidal + naive reuse
   - 38
-  - 5.9
-  - 0.0167
+  - 5.7
+  - 0.0046
 * - Ellipsoidal + ToF ReSTIR
   - 32
-  - 5.3
-  - 0.0174
+  - 5.4
+  - 0.0087
 ```
 
 The frames show why the gate needs ellipsoidal sampling: path tracing finds a path that fits the gate for about 1% of
-the pixels, so the detection ellipse stays almost dark, and its scores stay near the floor everywhere. The three
-ellipsoidal renderers light most of the ellipse in every frame and reconstruct the dragon alike: its body and the gaps
-between its coils, brightest on the left, where the voxels are closest to the part of the wall that the laser and the
-camera see. At this frame time, ellipsoidal sampling alone finds a path for most pixels, and reuse changes the scores
-little.
+the pixels, so the detection ellipse stays almost dark, and its scores stay near the floor everywhere. The ellipsoidal
+renderers light much of the ellipse in every frame, and ToF ReSTIR the most: its temporal shift carries the paths of
+the previous frames over to the new laser spot, so its frames have far fewer dark pixels, and its scores are about
+twice those of ellipsoidal path tracing and naive reuse, with the teapot's body clearly brighter than the empty voxels.
+Naive reuse keeps a reused path only if its new length still fits the gate, which it rarely does once the laser has
+moved, and scores no higher than ellipsoidal path tracing. All three are brightest on the left, where the voxels are
+closest to the part of the wall that the laser and the camera see, and fade toward the spout.
 
 The full script: {download}`nlos_reconstruction.py <code/nlos_reconstruction.py>`. It takes about 11 minutes.
 
+(nlos-limitations)=
 ## Limitations
 
-- The score is a heuristic: it blurs the dragon over a few voxels, and it fades to the right, where the voxels are
+- The score is a heuristic: it blurs the teapot over a few voxels, and it fades to the right, where the voxels are
   farther from the wall and less light comes back.
 - The detection ellipses of the four rightmost columns of voxels leave the camera's image in part (up to 11% of their
   samples); their scores use the samples inside it.
+- `rayChartSingleChart` makes ToF ReSTIR's reuse slightly biased: its frames are about 6% brighter along the detection
+  ellipses than those of the other renderers (the script prints the mean), which raises its scores by at most about 3%
+  (a score scales with the light to the power 0.49).
+- With FalcorComp's defaults (`ellipsoidBVHPruning` `true`, `rayChartSingleChart` `false`), ellipsoidal sampling
+  wastes fewer samples and ToF ReSTIR's temporal shifts mostly fail: the three ellipsoidal renderers then reconstruct
+  the teapot alike, with higher scores than here (median 0.0099, 0.0097 and 0.0104).
 
 ## References
 

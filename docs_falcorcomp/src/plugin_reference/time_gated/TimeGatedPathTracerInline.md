@@ -102,6 +102,13 @@ Sampling:
   - Triangles larger than this (world-space area) never hold an ellipsoidal vertex, e.g. an NLOS
     relay wall that would take most samples; paths through them come from BSDF sampling. Unused with
     `direct`. (Default: `10000`)
+* - `ellipsoidBVHPruning`
+  - boolean
+  - The walk down the BVH that picks the triangle skips boxes that miss the ellipsoid. `false`
+    restores the earlier walk, as in the renderings of the ToF ReSTIR paper: it also enters boxes
+    that only overlap the ellipsoid's bounding box or lie in the plane through a focus, and a
+    triangle it picks there is rejected, so the sample has no ellipsoidal vertex. Unbiased either
+    way; the default wastes fewer samples. Unused with `direct`. (Default: `true`)
 * - `useImportanceSampling`
   - boolean
   - Importance-sample the BSDF when extending the camera path; otherwise use the material's

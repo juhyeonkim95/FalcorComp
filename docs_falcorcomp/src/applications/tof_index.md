@@ -8,8 +8,8 @@ These applications reconstruct the scene from time-of-flight measurements: time-
 [Hidden objects from time-gated images](nlos_reconstruction.md) needs its scene; download and unzip it next to the
 script:
 
-- {download}`nlos-dragon.zip <scenes/nlos-dragon.zip>` (1.8 MB): a relay wall and the Stanford dragon, pressed flat,
-  out of the camera's view.
+- {download}`nlos-teapot.zip <scenes/nlos-teapot.zip>` (1.5 MB): a relay wall and the Utah teapot, pressed flat, out
+  of the camera's view.
 
 [Navigating around a corner](nlos_navigation.md) builds its scene, and needs PyTorch (`pip install torch`). The light
 source is the laser of the render passes, so the scenes have none. The scripts need matplotlib. The numbers were
@@ -20,11 +20,11 @@ measured on an NVIDIA GeForce RTX 3090 with Vulkan.
 
 ```{grid-item-card} Hidden objects from time-gated images
 :img-top: images/thumbnails/nlos_reconstruction_thumb.jpg
-:img-alt: A dragon out of the camera's view, reconstructed from time-gated images of a relay wall
+:img-alt: A teapot out of the camera's view, reconstructed from time-gated images of a relay wall
 :link: nlos_reconstruction
 :link-type: doc
 
-Scan a hidden dragon voxel by voxel through a relay wall, with four time-gated renderers.
+Scan a hidden teapot voxel by voxel through a relay wall, with four time-gated renderers.
 ```
 
 ```{grid-item-card} Navigating around a corner
