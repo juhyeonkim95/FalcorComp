@@ -34,6 +34,11 @@ struct EllipsoidalSamplingConfig
     /// Triangles larger than this (world-space area) never hold an ellipsoidal vertex, e.g. an NLOS relay wall that
     /// would take most samples; paths through them come from the BSDF technique.
     float maxTriangleArea = 10000.f;
+    /// The BVH walk that picks the triangle also skips boxes entirely outside the ellipsoid and boxes lying in the plane
+    /// through a focus (Ellipsoid.slang, ELLIPSOID_BVH_PRUNING). Off restores the earlier walk test (bounding-box
+    /// overlap, open half-spaces), e.g. to compare with results rendered before 2026-10-06. Research toggle: not in
+    /// the docs or the UI.
+    bool bvhPruning = true;
 
     bool usesEllipsoid() const { return samplingMethod != EllipsoidalSamplingMethod::Direct; }
 
@@ -47,6 +52,8 @@ struct EllipsoidalSamplingConfig
             ellipsoidRoughnessThreshold = value;
         else if (key == "ellipsoidMaxTriangleArea")
             maxTriangleArea = value;
+        else if (key == "ellipsoidBVHPruning")
+            bvhPruning = value;
         else
             return false;
         return true;
@@ -67,6 +74,15 @@ struct EllipsoidalSamplingConfig
         props["ellipsoidTriangleSampler"] = triSampler;
         props["specularRoughnessThresholdEllipsoid"] = ellipsoidRoughnessThreshold;
         props["ellipsoidMaxTriangleArea"] = maxTriangleArea;
+        props["ellipsoidBVHPruning"] = bvhPruning;
+    }
+
+    /// ELLIPSOID_BVH_PRUNING for Shared/Shaders/Geometry/Ellipsoid.slang.
+    DefineList getDefines() const
+    {
+        DefineList defines;
+        defines.add("ELLIPSOID_BVH_PRUNING", bvhPruning ? "1" : "0");
+        return defines;
     }
 
     /// Sampling method, and the ellipsoid threshold and triangle sampler when they apply.

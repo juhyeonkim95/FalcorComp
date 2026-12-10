@@ -194,6 +194,13 @@ bool isAABBCuttingEllipsoid(Ellipsoid E, float3 origin, float3 extent)
            (delta.z - eps <= (E.aabbExtent.z + extent.z));
 }
 
+// ELLIPSOID_BVH_PRUNING (default 1): the walk below also rejects boxes entirely outside the ellipsoid and boxes lying in
+// the plane through a focus. 0 restores the earlier node test (bounding-box overlap, open half-spaces); research toggle,
+// property ellipsoidBVHPruning of the TimeGated passes (Shared/Host/Configs/EllipsoidalSamplingConfig.h).
+#ifndef ELLIPSOID_BVH_PRUNING
+#define ELLIPSOID_BVH_PRUNING 1
+#endif
+
 // Points within this angle (radians) above the plane through a focus count as behind it: they see the focus at grazing
 // angles, where its cosine vanishes. The same test rejects them in sampling and pdf evaluation, so the BSDF technique
 // keeps those paths.
@@ -217,7 +224,11 @@ bool boxInNegativeHalfSpace(float3 minB, float3 maxB, float3 p, float3 n)
 
     // If even the farthest point along +n is (at most grazingly) behind the plane, so is the whole box: the closed
     // half-space also removes boxes lying in the plane, such as the floor under a focus on the floor.
+#if ELLIPSOID_BVH_PRUNING
     return isBehindPlane(v, p, n);
+#else
+    return dot(v - p, n) < 0.0f; // earlier test: open half-space, boxes in the plane are kept
+#endif
 }
 
 // Distance from p to the box origin +- extent (zero inside it).
@@ -236,8 +247,13 @@ bool isAABBOutsideEllipsoid(Ellipsoid E, float3 origin, float3 extent)
 bool isAABBValidForEllipoid(Ellipsoid E, float3 origin, float3 extent)
 {
     // (1) Exclude: AABB not cutting ellipsoid AABB, or entirely outside the ellipsoid.
+#if ELLIPSOID_BVH_PRUNING
     if(!isAABBCuttingEllipsoid(E, origin, extent) || isAABBOutsideEllipsoid(E, origin, extent))
         return false;
+#else
+    if(!isAABBCuttingEllipsoid(E, origin, extent))
+        return false;
+#endif
     
     // (2) Exclude: AABB is in negative half-plane at both foci.
     float3 minB = origin - extent;
