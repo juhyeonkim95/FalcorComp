@@ -62,6 +62,12 @@ struct ShiftMappingConfig
     /// end, so that the reverse solve comes back (NewtonSolver.slang). No extra evaluation, but it rejects some valid
     /// shifts too (variance), so it is off by default.
     bool reachCheck = false;
+    /// Ray charts with a moved y (re-lit suffix, temporal reuse with a moving light): build both charts from the
+    /// target's y and start the solve at the source vertex, as before 720e7e54. The start is then always a valid point,
+    /// where the default (the source's direction traced from the target's y) misses small objects when y moves far
+    /// (SNLOS laser scans), but the reverse shift uses the other y's chart, so the pair is not exactly inverse
+    /// (biased). Research option (exp129), off by default.
+    bool rayChartSingleChart = false;
 
     void validate() const
     {
@@ -93,6 +99,8 @@ struct ShiftMappingConfig
             roundTripCheck = value;
         else if (key == "shiftReachCheck")
             reachCheck = value;
+        else if (key == "rayChartSingleChart")
+            rayChartSingleChart = value;
         else
             return false;
         return true;
@@ -108,9 +116,11 @@ struct ShiftMappingConfig
         props["rayChartMaxDisplacement"] = rayChartMaxDisplacement;
         props["shiftRoundTripCheck"] = roundTripCheck;
         props["shiftReachCheck"] = reachCheck;
+        props["rayChartSingleChart"] = rayChartSingleChart;
     }
 
-    /// SHIFT_MAPPING_METHOD, SHIFT_MAPPING_GAUGE_MODE, SHIFT_ROUND_TRIP_CHECK and SHIFT_REACH_CHECK.
+    /// SHIFT_MAPPING_METHOD, SHIFT_MAPPING_GAUGE_MODE, SHIFT_ROUND_TRIP_CHECK, SHIFT_REACH_CHECK and
+    /// SHIFT_RAY_CHART_SINGLE.
     DefineList getDefines() const
     {
         DefineList defines;
@@ -118,6 +128,7 @@ struct ShiftMappingConfig
         defines.add("SHIFT_MAPPING_GAUGE_MODE", std::to_string((uint32_t)gaugeMode));
         defines.add("SHIFT_ROUND_TRIP_CHECK", roundTripCheck ? "1" : "0");
         defines.add("SHIFT_REACH_CHECK", reachCheck ? "1" : "0");
+        defines.add("SHIFT_RAY_CHART_SINGLE", rayChartSingleChart ? "1" : "0");
         return defines;
     }
 

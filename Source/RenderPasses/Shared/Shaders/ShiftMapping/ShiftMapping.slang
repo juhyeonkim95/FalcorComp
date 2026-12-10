@@ -50,6 +50,11 @@ static const float kShiftLengthEpsilon = 1e-6f;
 #define SHIFT_MAPPING_GAUGE_MODE 0
 #endif
 
+// Research option (rayChartSingleChart): one chart, the target's, for a moved y; see shiftRayTrace.
+#ifndef SHIFT_RAY_CHART_SINGLE
+#define SHIFT_RAY_CHART_SINGLE 0
+#endif
+
 GaugeMode getShiftGaugeMode()
 {
     return GaugeMode(SHIFT_MAPPING_GAUGE_MODE);
@@ -609,7 +614,9 @@ HitInfo shiftRayTrace(
 
     // Source chart: directions from the source path's y. It is the target chart unless y moved (re-lit suffix); then
     // xi is the source vertex in the source chart, and the solver traces the target chart's start point X_t(xi).
-    bool separateCharts = source.distinctNext;
+    // With SHIFT_RAY_CHART_SINGLE, a moved y also uses the target chart (with the source's endpoints for its length):
+    // the solve starts at x itself, but the reverse shift builds its chart from the other y (not exactly inverse).
+    bool separateCharts = source.distinctNext && SHIFT_RAY_CHART_SINGLE == 0;
     const float3 p2os = separateCharts ? source.nextOrigin : p2o;
     float3 n2s = separateCharts ? source.nextNormal : n2;
     float3 b2s = separateCharts ? perp_stark_onb(n2s) : b2;
