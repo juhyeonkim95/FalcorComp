@@ -19,7 +19,7 @@ measured on an NVIDIA GeForce RTX 3090 with Vulkan.
 :gutter: 3
 
 ```{grid-item-card} Hidden objects from time-gated images
-:img-top: images/thumbnails/nlos_reconstruction_thumb.jpg
+:img-top: images/thumbnails/nlos_reconstruction_teapot_thumb.jpg
 :img-alt: A teapot out of the camera's view, reconstructed from time-gated images of a relay wall
 :link: nlos_reconstruction
 :link-type: doc

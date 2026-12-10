@@ -7,7 +7,7 @@ the light focuses, in time, on one point of the hidden scene. This page scans a 
 by voxel, renders the scan with four time-gated renderers at about equal frame time, and reconstructs the teapot from
 each.
 
-```{image} images/nlos_reconstruction.jpg
+```{image} images/nlos_reconstruction_teapot.jpg
 :alt: A frame of each renderer, and the teapot reconstructed from each renderer's scan
 :align: center
 ```
