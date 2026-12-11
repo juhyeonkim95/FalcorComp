@@ -55,6 +55,12 @@ static const float kShiftLengthEpsilon = 1e-6f;
 #define SHIFT_RAY_CHART_SINGLE 0
 #endif
 
+// rayChartOrigin "camera" (off by default): the ray chart from x1 (a, the camera side in ReSTIR reuse) where the source
+// and the target share it; see shiftRayTrace.
+#ifndef SHIFT_RAY_CHART_CAMERA
+#define SHIFT_RAY_CHART_CAMERA 0
+#endif
+
 GaugeMode getShiftGaugeMode()
 {
     return GaugeMode(SHIFT_MAPPING_GAUGE_MODE);
@@ -86,14 +92,16 @@ struct ShiftSource
     float3 nextNormal; // y_s's oriented face normal
     bool distinct;     // (a_s, y_s) differ from (a_t, y_t); false: the single-length solve.
     bool distinctNext; // y_s differs from y_t (position or oriented normal): charts built from y differ.
+    bool distinctPrev; // a_s differs from a_t (position): a chart built from a would differ.
 };
 
 ShiftSource makeShiftSource(float3 p1, ShadingData next, ShadingData x1, ShadingData x3)
 {
     float3 nextNormal = next.getOrientedFaceNormal();
     bool distinctNext = any(next.posW != x3.posW) || any(nextNormal != x3.getOrientedFaceNormal());
-    ShiftSource source = { p1, next.posW, next.computeRayOrigin(), nextNormal, any(p1 != x1.posW) || distinctNext,
-        distinctNext };
+    bool distinctPrev = any(p1 != x1.posW);
+    ShiftSource source = { p1, next.posW, next.computeRayOrigin(), nextNormal, distinctPrev || distinctNext,
+        distinctNext, distinctPrev };
     return source;
 }
 
@@ -187,7 +195,7 @@ HitInfo pathLengthAwareShiftMapping(
 HitInfo pathLengthAwareShiftMapping(ShadingData x1, HitInfo x2, VertexData v2, ShadingData x3, float dt,
     out float jacobian, out VertexData shiftedVertex, inout ShiftMappingDebugInfo debuginfo, inout SampleGenerator sg)
 {
-    ShiftSource source = { x1.posW, x3.posW, float3(0.f), float3(0.f), false, false };
+    ShiftSource source = { x1.posW, x3.posW, float3(0.f), float3(0.f), false, false, false };
     return pathLengthAwareShiftMapping(x1, x2, v2, x3, source, makeLengthOffset(dt), jacobian, shiftedVertex, debuginfo,
         sg);
 }
@@ -206,12 +214,16 @@ bool shiftReturned(float3 returned, float3 start, float3 shifted)
 /// to x' (hit shiftedHit, vertex data shifted) on the target path targetPrev -> x' -> targetNext under `condition`. The
 /// reverse swaps the paths and inverts the condition. Keeping only shifts that return makes the accepted shifts
 /// one-to-one, as the reuse weights assume, wherever the solver could reach another root. It costs a second shift.
-bool shiftRoundTrips(float3 sourcePrev, VertexData x, ShadingData sourceNext, float3 targetPrev, HitInfo shiftedHit,
-    VertexData shifted, ShadingData targetNext, ShiftLengthCondition condition, inout SampleGenerator sg)
+bool shiftRoundTrips(float3 sourcePrev, VertexData x, ShadingData sourceNext, ShadingData targetPrev,
+    HitInfo shiftedHit, VertexData shifted, ShadingData targetNext, ShiftLengthCondition condition,
+    inout SampleGenerator sg)
 {
+    // The source's a is known only by position. Where it is the target's a, the reverse shift gets its full shading
+    // data, as a chart built from a (SHIFT_RAY_CHART_CAMERA) needs.
     ShadingData reverseTargetPrev = {};
     reverseTargetPrev.posW = sourcePrev;
-    ShiftSource reverseSource = makeShiftSource(targetPrev, targetNext, reverseTargetPrev, sourceNext);
+    if (all(sourcePrev == targetPrev.posW)) reverseTargetPrev = targetPrev;
+    ShiftSource reverseSource = makeShiftSource(targetPrev.posW, targetNext, reverseTargetPrev, sourceNext);
     ShiftLengthCondition reverse = { 1.f / condition.K, condition.targetGate, condition.sourceGate,
         condition.targetRest, condition.sourceRest };
     float reverseJacobian = 0.f;
@@ -605,9 +617,13 @@ HitInfo shiftRayTrace(
     float3 x = v2.posW;
     float3 n = v2.faceNormalW;
 
-    // Target chart: directions from the target path's y (x3).
-    const float3 p2o = x3.computeRayOrigin();
-    float3 n2 = x3.getOrientedFaceNormal();
+    // Target chart: directions from the target path's y (x3), or with SHIFT_RAY_CHART_CAMERA from its a (x1) when the
+    // source path shares that a. A shared a gives one chart for both paths, whatever y does, so the solve starts at x
+    // and the reverse shift (same test, same chart) is the exact inverse; the segment a -> x is on the path, so x is
+    // the chart's point in x's direction. a is a surface in ReSTIR reuse (the end of the camera prefix).
+    const bool cameraChart = SHIFT_RAY_CHART_CAMERA != 0 && !source.distinctPrev;
+    const float3 p2o = cameraChart ? x1.computeRayOrigin() : x3.computeRayOrigin();
+    float3 n2 = cameraChart ? x1.getOrientedFaceNormal() : x3.getOrientedFaceNormal();
     float3 b2 = perp_stark_onb(n2);
     float3 t2 = cross(b2, n2);
     RayTraceHemisphereChart ops = RayTraceHemisphereChart(p1, p2, p2o, t2, b2, n2);
@@ -616,13 +632,13 @@ HitInfo shiftRayTrace(
     // xi is the source vertex in the source chart, and the solver traces the target chart's start point X_t(xi).
     // With SHIFT_RAY_CHART_SINGLE, a moved y also uses the target chart (with the source's endpoints for its length):
     // the solve starts at x itself, but the reverse shift builds its chart from the other y (not exactly inverse).
-    bool separateCharts = source.distinctNext && SHIFT_RAY_CHART_SINGLE == 0;
+    bool separateCharts = !cameraChart && source.distinctNext && SHIFT_RAY_CHART_SINGLE == 0;
     const float3 p2os = separateCharts ? source.nextOrigin : p2o;
     float3 n2s = separateCharts ? source.nextNormal : n2;
     float3 b2s = separateCharts ? perp_stark_onb(n2s) : b2;
     float3 t2s = separateCharts ? cross(b2s, n2s) : t2;
     RayTraceHemisphereChart sourceOps = RayTraceHemisphereChart(source.p1, source.p2, p2os, t2s, b2s, n2s);
-    // x is the first hit from the source's y toward it: the sampled segment x - y_s is unoccluded.
+    // x is the first hit from the source chart's origin toward it: the sampled segment x - y_s (or a - x) is unoccluded.
     sourceOps.setHit(x2, v2, length(x - p2os));
     if (!separateCharts) ops.setHit(x2, v2, sourceOps.hitT);
 
@@ -659,7 +675,7 @@ HitInfo shiftRayTrace(
         debuginfo.mappingDistance = float2(length(result.xi_prime - xi), length(vnew.posW - x));
 #endif
 
-        // Area densities: each point in its own chart (x from the source's y, x' from the target's y).
+        // Area densities: each point in its own chart (x from the source chart's origin, x' from the target's).
         float L0 = length(p2os - x);
         float L = length(p2o - vnew.posW);
         float3 d0 = normalize(p2os - x);

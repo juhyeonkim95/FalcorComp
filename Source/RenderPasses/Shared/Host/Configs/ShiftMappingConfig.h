@@ -28,6 +28,18 @@ inline const std::unordered_map<std::string, ShiftMappingMethod> kShiftMappingMe
     {"radial", ShiftMappingMethod::Radial}
 };
 
+/// Ray charts in ReSTIR reuse: the end of the reconnection vertex x whose rays name the points of x's surface.
+enum class RayChartOrigin
+{
+    Light = 0,  ///< x's light-side neighbor y (the lit point of a laser path).
+    Camera = 1, ///< x's camera-side neighbor a, where the source and the target path share it.
+};
+
+inline const std::unordered_map<std::string, RayChartOrigin> kRayChartOrigins = {
+    {"light", RayChartOrigin::Light},
+    {"camera", RayChartOrigin::Camera}
+};
+
 enum class GaugeMode
 {
     Constant = 0,
@@ -68,6 +80,12 @@ struct ShiftMappingConfig
     /// (SNLOS laser scans), but the reverse shift uses the other y's chart, so the pair is not exactly inverse
     /// (biased). Off by default; the docs' NLOS reconstruction application turns it on.
     bool rayChartSingleChart = false;
+    /// ReSTIR passes, ray charts: build the chart from x's camera-side neighbor a instead of its light-side neighbor y,
+    /// for every pair whose source and target path share a (temporal reuse with a static, unjittered camera); other
+    /// pairs (e.g. spatial reuse, where a differs) keep the chart from y. A moved y (moving laser) then leaves the
+    /// chart unchanged: the solve starts at the reused vertex and the reverse shift is its exact inverse, where the
+    /// chart from y needs a traced start (default) or is not exactly inverse (rayChartSingleChart). Light by default.
+    RayChartOrigin rayChartOrigin = RayChartOrigin::Light;
 
     void validate() const
     {
@@ -101,6 +119,8 @@ struct ShiftMappingConfig
             reachCheck = value;
         else if (key == "rayChartSingleChart")
             rayChartSingleChart = value;
+        else if (key == "rayChartOrigin")
+            rayChartOrigin = parseEnumProperty(kRayChartOrigins, value, key);
         else
             return false;
         return true;
@@ -117,10 +137,11 @@ struct ShiftMappingConfig
         props["shiftRoundTripCheck"] = roundTripCheck;
         props["shiftReachCheck"] = reachCheck;
         props["rayChartSingleChart"] = rayChartSingleChart;
+        props["rayChartOrigin"] = enumPropertyName(kRayChartOrigins, rayChartOrigin);
     }
 
-    /// SHIFT_MAPPING_METHOD, SHIFT_MAPPING_GAUGE_MODE, SHIFT_ROUND_TRIP_CHECK, SHIFT_REACH_CHECK and
-    /// SHIFT_RAY_CHART_SINGLE.
+    /// SHIFT_MAPPING_METHOD, SHIFT_MAPPING_GAUGE_MODE, SHIFT_ROUND_TRIP_CHECK, SHIFT_REACH_CHECK, SHIFT_RAY_CHART_SINGLE
+    /// and SHIFT_RAY_CHART_CAMERA.
     DefineList getDefines() const
     {
         DefineList defines;
@@ -129,6 +150,7 @@ struct ShiftMappingConfig
         defines.add("SHIFT_ROUND_TRIP_CHECK", roundTripCheck ? "1" : "0");
         defines.add("SHIFT_REACH_CHECK", reachCheck ? "1" : "0");
         defines.add("SHIFT_RAY_CHART_SINGLE", rayChartSingleChart ? "1" : "0");
+        defines.add("SHIFT_RAY_CHART_CAMERA", rayChartOrigin == RayChartOrigin::Camera ? "1" : "0");
         return defines;
     }
 

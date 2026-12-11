@@ -117,6 +117,9 @@ DefineList CWToFPathTracerInline::getShaderDefines(const RenderData& renderData)
     defines.add(mLaserInput.get().getDefines());
     defines.add(InlinePass::getSceneLightDefines(*mpScene));
     defines.add(mOptions.shiftMapping.getDefines());
+    // The antithetic shift passes the light endpoint as x1 and the camera-side vertex as x3, so its ray chart is
+    // already built from the camera side: rayChartOrigin (a ReSTIR reuse option) would move it to the light.
+    defines.add("SHIFT_RAY_CHART_CAMERA", "0");
     defines.add(mOptions.probing.getDefines());
     defines.add("USE_ANTITHETIC_SAMPLING", mOptions.useAntitheticSampling ? "1" : "0");
 

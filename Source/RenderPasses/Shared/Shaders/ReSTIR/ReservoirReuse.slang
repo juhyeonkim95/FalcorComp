@@ -167,7 +167,7 @@ bool shiftToPrefix(Reservoir source, VertexData x, ReconnectionSuffix suffix, Sh
     // accept (the canonical side solves the same two shifts), wherever the solver could reach another root.
     if (jacobian > 0.f && !kShiftMappingIsIdentity)
     {
-        if (!shiftRoundTrips(source.rcPrevVertexPosition, x, sourceNext, a.posW, shifted.hit, shiftedData, suffix.vertex,
+        if (!shiftRoundTrips(source.rcPrevVertexPosition, x, sourceNext, a, shifted.hit, shiftedData, suffix.vertex,
                 condition, sg))
             jacobian = 0.f;
     }
