@@ -99,7 +99,7 @@ METHODS = {
     "Ellipsoidal + naive reuse": ("TimeGatedReSTIRInline", {**ELLIPSOIDAL, **REUSE, "shiftMappingMethod": "no"}),
     "Ellipsoidal + ToF ReSTIR": ("TimeGatedReSTIRInline",
                                  {**ELLIPSOIDAL, **REUSE, "shiftMappingMethod": "ray_trace", "NewtonMaxIteration": 5,
-                                  "rayChartSingleChart": True}),  # a moved laser: start the solve at the reused vertex
+                                  "rayChartOrigin": "camera"}),  # name points by rays from the camera side, which stays put
 }
 
 
@@ -178,7 +178,6 @@ def score(samples):
 
 scores = {method: np.array([score(samples[voxel]) for voxel in range(GRID * GRID)]).reshape(GRID, GRID)
           for method, (_, samples, _) in results.items()}
-normalized = {method: values / values.sum() for method, values in scores.items()}  # each sums to 1
 for method in METHODS:
     light = np.mean([samples.mean() for samples in results[method][1].values()])  # mean light along the ellipses
     print(f"{method}: score median {np.median(scores[method]):.4f}, max {scores[method].max():.4f}, "
@@ -208,33 +207,33 @@ outline = np.histogram2d(vertices[:, 1], vertices[:, 0], bins=[edges, edges])[0]
 padded = np.pad(outline, 1)
 outline |= (padded[:-2, 1:-1].astype(int) + padded[2:, 1:-1] + padded[1:-1, :-2] + padded[1:-1, 2:]) >= 3
 
-fig, axes = plt.subplots(3, len(METHODS) + 1, figsize=(3.2 * (len(METHODS) + 1), 9.9), layout="constrained")
+fig, axes = plt.subplots(2, len(METHODS) + 1, figsize=(3.2 * (len(METHODS) + 1), 7.4), layout="constrained")
 ellipse = to_pixels(ellipse_on_wall(VOXELS[SHOWN_VOXEL], path_length(VOXELS[SHOWN_VOXEL]), 256))
-top = np.percentile(results["Ellipsoidal + ToF ReSTIR"][2], 99.5)  # display scale of the frames
-# One color range for all the renderers, from the level of the empty background (the 10th percentile of the
-# ellipsoidal renderers' values), shown dark, to the largest value.
+# The three ellipsoidal renderers share one color range, from the level of the empty background (the 10th percentile of
+# their values), shown dark, to their largest value, so that equal colors mean equal scores. Path tracing's scores are
+# about ten times lower: the same rule on its own values.
 ellipsoidal = [method for method in METHODS if method != "Path tracing"]
-raw_range = (np.percentile([scores[method] for method in ellipsoidal], 10),
-             max(values.max() for values in scores.values()))
-normalized_range = (np.percentile([normalized[method] for method in ellipsoidal], 10),
-                    max(values.max() for values in normalized.values()))
-for column, (method, (_, _, shown)) in enumerate(results.items()):
-    axes[0, column].imshow(np.clip(shown / top, 0, 1) ** (1 / 2.2), cmap="gray")
-    axes[0, column].plot(ellipse[:, 1], ellipse[:, 0], "r-", linewidth=0.6)
-    axes[0, column].set_title(f"{method}\n{SPP[method]} spp, {FRAME_MS[method]:.1f} ms per frame", fontsize=10)
-    axes[1, column].imshow(np.flipud(scores[method]), vmin=raw_range[0], vmax=raw_range[1], interpolation="nearest")
-    axes[1, column].set_title("score", fontsize=10)
-    axes[2, column].imshow(np.flipud(normalized[method]), vmin=normalized_range[0], vmax=normalized_range[1],
-                           interpolation="nearest")
-    axes[2, column].set_title("score / its sum", fontsize=10)
+shared_range = (np.percentile([scores[method] for method in ellipsoidal], 10),
+                max(scores[method].max() for method in ellipsoidal))
 row, column = divmod(SHOWN_VOXEL, GRID)
+for index, (method, (_, _, shown)) in enumerate(results.items()):
+    own = method == "Path tracing"
+    low, high = (np.percentile(scores[method], 10), scores[method].max()) if own else shared_range
+    axes[0, index].imshow(np.flipud(scores[method]), vmin=low, vmax=high, interpolation="nearest")
+    axes[0, index].add_patch(plt.Rectangle((column - 0.5, GRID - 1 - row - 0.5), 1, 1, fill=False, edgecolor="magenta"))
+    axes[0, index].set_title(f"{method}\n{SPP[method]} spp, {FRAME_MS[method]:.1f} ms per frame", fontsize=10)
+    axes[0, index].set_xlabel("score, own color range" if own else "score, shared color range", fontsize=9)
+    light = 400.0 * shown  # one fixed exposure for every renderer, then a soft tone map and gamma 2.2
+    axes[1, index].imshow(np.clip(light / (1.0 + light / 1.5), 0, 1) ** (1 / 2.2), cmap="gray", vmin=0, vmax=1)
+    axes[1, index].plot(ellipse[:, 1], ellipse[:, 0], "r-", linewidth=0.6)
+    axes[1, index].set_xlabel("frame of the voxel in the box", fontsize=9)
 axes[0, -1].imshow(np.flipud(outline), cmap="gray", interpolation="nearest")
 axes[0, -1].add_patch(plt.Rectangle((FINE * column - 0.5, FINE * (GRID - 1 - row) - 0.5), FINE, FINE, fill=False,
-                                    edgecolor="red"))
-axes[0, -1].set_title("the hidden teapot\n(red: the frames' voxel)", fontsize=10)
-for row_index in (1, 2):
-    axes[row_index, -1].imshow(np.flipud(outline), cmap="gray", interpolation="nearest")
-    axes[row_index, -1].set_title("the hidden teapot", fontsize=10)
+                                    edgecolor="magenta"))
+axes[0, -1].set_title("the hidden teapot", fontsize=10)
+axes[1, -1].axis("off")
+axes[1, -1].text(0.0, 0.5, "frames: the first laser position\nof the voxel in the box,\nthe detection ellipse in red",
+                 fontsize=10, va="center")
 for axis in axes.ravel():
     axis.set_xticks([])
     axis.set_yticks([])

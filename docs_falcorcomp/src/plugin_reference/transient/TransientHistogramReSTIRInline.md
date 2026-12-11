@@ -173,6 +173,15 @@ Shift mapping, as for [time-gated ReSTIR](#restir-shift-mapping):
     the scene, which misses small objects when the spot moves far. The reverse shift then builds its
     chart from the other position, so the pair is not exactly inverse, which biases reuse.
     (Default: `false`)
+* - `rayChartOrigin`
+  - string
+  - `ray_trace` and `ray_trace_chart` (and `area_adaptive` on faces it shifts with the ray chart)
+    only: the vertex from which the ray chart sends its rays, which name the points of the shifted
+    vertex's surface. `light`: the next vertex, toward the light. `camera`: the previous vertex,
+    toward the camera, whenever the two paths share it, as in temporal reuse with a still camera
+    that does not jitter. When a scanning laser's spot moves between frames, one chart then serves
+    both frames, the solve starts at the reused vertex itself, and the reverse shift is the exact
+    inverse. Pairs that do not share it (spatial reuse) keep `light`. (Default: `light`)
 ```
 
 Performance. These options change how the work is split on the GPU, not the result:
